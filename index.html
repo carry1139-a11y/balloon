@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>尾牙射氣球大搶獎</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--bg:#b3121f;--board:#8e0d18;--gold:#ffcf4a;--ink:#fff8ec;--soft:#ffd9c9;--deep:#7a0a14}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow-x:hidden;
+ background-image:radial-gradient(circle at 15% 0,rgba(255,207,74,.22),transparent 45%),radial-gradient(circle at 90% 100%,rgba(255,207,74,.15),transparent 40%);-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+h1{margin:0;font-size:clamp(26px,3.6vw,48px);line-height:1.05;font-weight:900;color:var(--gold);text-shadow:0 3px 0 rgba(0,0,0,.25)}
+h2{margin:0 0 10px;font-size:22px;color:var(--gold)}
+.hint{font-size:14px;color:var(--soft)}
+.screen{min-height:100%;padding:16px max(3vw,14px)}
+.card{background:rgba(0,0,0,.22);border-radius:20px;padding:20px;border:2px solid rgba(255,207,74,.35)}
+.center{max-width:560px;margin:0 auto}
+label{display:block;font-weight:700;margin:14px 0 6px}
+input[type=text],textarea{width:100%;font:16px "Noto Sans TC",sans-serif;border-radius:12px;border:2px solid rgba(255,207,74,.5);background:#fff;color:#3a070c;padding:10px 12px}
+textarea{min-height:120px;line-height:1.5}
+input:focus,textarea:focus{outline:3px solid var(--gold);outline-offset:1px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button.b{font:700 17px "Noto Sans TC",sans-serif;min-height:48px;padding:8px 22px;border-radius:14px;border:2px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer}
+button.b.main{background:var(--gold);color:var(--deep)}
+button.b.big{font-size:22px;min-height:60px;padding:10px 34px}
+button.b:disabled{opacity:.5;cursor:default}
+button.b:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.err{color:#fff;background:rgba(0,0,0,.35);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:15px}
+.err:empty{display:none}
+/* 頭像 */
+.av{border-radius:50%;object-fit:cover;background:var(--gold);color:var(--deep);display:inline-grid;place-items:center;font-weight:900;overflow:hidden;flex:none;border:3px solid var(--gold)}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.people{display:flex;flex-wrap:wrap;gap:12px}
+.person{display:flex;flex-direction:column;align-items:center;gap:4px;width:84px;animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.person .av{width:64px;height:64px;font-size:26px}
+.person span{font-size:14px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person.got{opacity:.45}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
+/* 舞台 */
+.stage{position:relative;border-radius:22px;overflow:hidden;background:var(--board);border:3px solid rgba(255,207,74,.55);
+ box-shadow:inset 0 0 0 6px rgba(0,0,0,.12),inset 0 -90px 90px -40px rgba(0,0,0,.35);touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.bal{position:absolute;top:0;left:0;width:var(--bw,80px);aspect-ratio:100/140;border:0;padding:0;background:none;cursor:pointer;will-change:transform}
+.bal svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 6px 4px rgba(0,0,0,.25));pointer-events:none}
+.bal.gone{display:none}
+.stage.locked .bal{opacity:.55;cursor:default}
+.ghost{position:absolute;top:0;left:0;z-index:5;pointer-events:none;display:flex;flex-direction:column;align-items:center;animation:ghost 1.4s ease-out forwards}
+.ghost .av{width:54px;height:54px;font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.ghost span{font-size:14px;font-weight:900;background:var(--gold);color:var(--deep);border-radius:999px;padding:1px 10px;margin-top:2px;white-space:nowrap}
+@keyframes ghost{0%{opacity:0;transform:translate(var(--gx),var(--gy)) scale(.5)}20%{opacity:1;transform:translate(var(--gx),var(--gy)) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(var(--gx),calc(var(--gy) - 40px)) scale(.9)}}
+.bit{position:fixed;width:11px;height:11px;border-radius:2px;pointer-events:none;z-index:60;animation:fly 1s ease-out forwards}
+@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(540deg);opacity:0}}
+.wait{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;font-size:clamp(20px,3vw,34px);font-weight:900;color:var(--soft);z-index:2}
+.wait:empty{display:none}
+/* 主持人投影 */
+#host{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,24vw,360px);gap:16px;height:100vh;padding:14px}
+#host .stage{height:100%}
+.side{display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.side .card{padding:14px}
+.qr{background:#fff;border-radius:14px;padding:10px;width:fit-content;margin:0 auto}
+.qr img,.qr canvas{display:block;width:100%!important;max-width:220px;height:auto!important}
+.stat{display:flex;justify-content:space-around;text-align:center}
+.stat b{display:block;font-size:34px;color:var(--gold);line-height:1.1}
+.feed{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.wrow{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:12px;padding:6px 10px;animation:pop .4s cubic-bezier(.3,1.6,.5,1)}
+.wrow .av{width:40px;height:40px;font-size:18px;border-width:2px}
+.wrow b{color:var(--gold);font-size:18px;margin-inline-start:auto;white-space:nowrap}
+.wrow span{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 大慶祝 */
+.celebrate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(20,0,4,.7);padding:20px}
+.cbox{text-align:center;animation:pop .5s cubic-bezier(.3,1.5,.5,1)}
+.cbox .av{width:clamp(150px,28vh,300px);height:clamp(150px,28vh,300px);font-size:clamp(60px,12vh,130px);border-width:8px;box-shadow:0 10px 0 rgba(0,0,0,.25)}
+.cname{font-size:clamp(28px,5vh,56px);font-weight:900;margin-top:10px}
+.cprize{font-size:clamp(60px,14vh,160px);line-height:1;font-weight:900;color:var(--gold);text-shadow:0 6px 0 rgba(0,0,0,.25);overflow-wrap:anywhere}
+/* 頒獎 */
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px;margin-top:14px}
+.award{background:rgba(0,0,0,.22);border-radius:18px;padding:14px;text-align:center;animation:pop .5s cubic-bezier(.3,1.5,.5,1) both}
+.award .av{width:96px;height:96px;font-size:40px}
+.award b{display:block;font-size:26px;color:var(--gold);margin-top:6px;overflow-wrap:anywhere}
+/* 手機 */
+#player .stage{height:calc(100vh - 150px);min-height:380px}
+.ptop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.me{display:flex;align-items:center;gap:8px;font-weight:700}
+.me .av{width:40px;height:40px;font-size:18px;border-width:2px}
+.pick{display:flex;align-items:center;gap:14px;margin-top:8px}
+.pick .av{width:96px;height:96px;font-size:40px}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:55;background:var(--gold);color:var(--deep);font-weight:900;font-size:17px;padding:10px 20px;border-radius:999px;
+ box-shadow:0 6px 20px rgba(0,0,0,.3);max-width:92vw;text-align:center;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.toast:empty{display:none}
+.mywin{text-align:center;padding:10px 0}
+.mywin .av{width:150px;height:150px;font-size:60px;border-width:6px}
+.mywin .cprize{font-size:clamp(56px,18vw,110px);margin:8px 0}
+.stage.pre .bal{visibility:hidden}
+.cd{position:absolute;inset:0;display:grid;place-items:center;z-index:4;pointer-events:none;font-size:clamp(120px,30vh,280px);font-weight:900;color:var(--gold);text-shadow:0 8px 0 rgba(0,0,0,.3)}
+.cd:empty{display:none}
+.cd span{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+.miss .cprize{color:#fff;font-size:clamp(50px,11vh,120px)}
+.wave{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:3;background:rgba(0,0,0,.35);border-radius:999px;padding:4px 16px;font-weight:700;white-space:nowrap;font-size:15px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+input[type=number]{width:100%;font:16px "Noto Sans TC",sans-serif;border-radius:12px;border:2px solid rgba(255,207,74,.5);background:#fff;color:#3a070c;padding:10px 12px}
+.chk{display:flex;align-items:center;gap:10px;font-weight:700;margin-top:14px}
+.chk input{width:22px;height:22px;accent-color:var(--gold)}
+@media(max-width:900px){#host{grid-template-columns:1fr;height:auto}#host .stage{height:70vh}}
+@media(prefers-reduced-motion:reduce){.bit{display:none}}
+</style>
+</head>
+<body>
+
+<!-- ===== 主持人：設定 ===== -->
+<section class="screen" id="setup" hidden>
+  <div class="center">
+    <h1>尾牙射氣球大搶獎</h1>
+    <p class="hint">主持人設定頁。設定好後按「建立遊戲」，就會出現讓同事掃描的 QR Code。</p>
+    <div class="card">
+      <label for="cfg">① Firebase 資料庫網址（已預先填好，不用改）</label>
+      <input type="text" id="cfg" placeholder="https://xxxx-default-rtdb.asia-southeast1.firebasedatabase.app" autocomplete="off">
+      <p class="hint">在 Firebase「Realtime Database」頁面最上方複製的網址。也可以整段貼上 firebaseConfig。只需要設定一次。</p>
+      <label for="prizes">② 有獎的獎項（一行一個）</label>
+      <textarea id="prizes" rows="10"></textarea>
+      <div class="grid2">
+        <div style="grid-column:1/-1"><label for="miss">③ 再一次機會的氣球（一行一顆，例如銘謝惠顧、任務、炸彈）</label><textarea id="miss" rows="6"></textarea>
+        <p class="hint" style="margin:4px 0 0">戳到這些氣球的人會看到上面寫的內容，然後可以再戳一顆。</p></div>
+        <div><label for="batch">④ 每批放幾顆（0＝全部）</label><input type="number" id="batch" min="0" max="60" value="5"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="bigLast" checked>最大獎留到最後一批</label>
+      <p class="hint" id="pcount"></p>
+      <div class="row"><button class="b main big" id="create" type="button">建立遊戲</button></div>
+      <div class="err" id="setupErr"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 主持人：投影畫面 ===== -->
+<section id="host" hidden>
+  <main class="stage" id="hStage"><div class="wait" id="hWait"></div><div class="cd" id="hCd"></div><div class="wave" id="hWave" hidden></div></main>
+  <aside class="side">
+    <div class="card" style="text-align:center">
+      <h2 style="margin-bottom:6px">手機掃我加入</h2>
+      <div class="qr" id="qr"></div>
+      <button class="b" id="copyJoin" type="button" style="margin-top:10px;min-height:40px;font-size:15px;padding:4px 14px">複製加入連結（可傳 LINE）</button>
+    </div>
+    <div class="card stat">
+      <div><b id="hJoined">0</b>已加入</div>
+      <div><b id="hLeft">0</b>剩餘獎項</div>
+    </div>
+    <div class="card feed" id="hFeed"></div>
+    <div class="row" style="margin:0;justify-content:center">
+      <button class="b main" id="startBtn" type="button">開始搶氣球！</button>
+      <button class="b" id="endBtn" type="button" hidden>結束・頒獎</button>
+      <button class="b" id="setBtn" type="button">設定</button>
+    </div>
+  </aside>
+</section>
+
+<!-- ===== 頒獎 ===== -->
+<section class="screen" id="awards" hidden>
+  <div class="row" style="justify-content:space-between;margin:0">
+    <h1>得獎名單</h1>
+    <div class="row" style="margin:0"><button class="b" id="backBtn" type="button">回遊戲畫面</button><button class="b main" id="againBtn" type="button">再玩一局</button></div>
+  </div>
+  <div class="awards" id="awardList"></div>
+</section>
+
+<!-- ===== 手機：加入 ===== -->
+<section class="screen" id="join" hidden>
+  <div class="center">
+    <h1>射氣球大搶獎</h1>
+    <div class="card" style="margin-top:14px">
+      <h2>放上你的大頭照</h2>
+      <p class="hint" style="margin:0">戳中氣球時，大螢幕會秀出你的照片和獎金！</p>
+      <div class="pick"><div class="av" id="prev">?</div><button class="b" id="photoBtn" type="button">拍照／選照片</button></div>
+      <input type="file" id="photo" accept="image/*" hidden>
+      <label for="nick">你的名字</label>
+      <input type="text" id="nick" maxlength="10" placeholder="例如：Phoebe" autocomplete="nickname">
+      <div class="row"><button class="b main big" id="joinBtn" type="button" style="width:100%">加入遊戲</button></div>
+      <div class="err" id="joinErr"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 手機：遊戲 ===== -->
+<section class="screen" id="player" hidden>
+  <div class="ptop">
+    <div class="me" id="meBox"></div>
+    <button class="b" id="editMe" type="button" style="min-height:40px;padding:4px 14px;font-size:15px">改照片</button>
+  </div>
+  <main class="stage" id="pStage"><div class="wait" id="pWait"></div><div class="cd" id="pCd"></div><div class="wave" id="pWave" hidden></div></main>
+  <p class="hint" id="pHint" style="text-align:center;margin:8px 0 0">看準氣球，點下去就搶！戳到沒獎的氣球可以再戳一次。</p>
+</section>
+
+<div class="celebrate" id="cele" hidden><div class="cbox" id="celeBox"></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
+import {getDatabase,ref,set,update,onValue,push,runTransaction,serverTimestamp,query,orderByChild,startAt,onChildAdded,get} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+
+const $=id=>document.getElementById(id);
+const show=id=>['setup','host','awards','join','player'].forEach(s=>$(s).hidden=s!==id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okPhoto=p=>typeof p==='string'&&p.length<150000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p);
+const av=(p,cls='av')=>{const n=String(p?.name||'?').trim()||'?';return `<span class="${cls}">${okPhoto(p?.photo)?`<img src="${p.photo}" alt="">`:esc(n.slice(0,1))}</span>`};
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const COLORS=["#ff5a5f","#ffb400","#3ec1d3","#7bd389","#ff8fab","#a78bfa","#ff7a1a","#4dabf7","#f7d046","#ef476f","#06d6a0","#f78c6b","#c77dff","#5ad2f4"];
+const MK='§';
+const EXTRA_SAMPLE='銘謝惠顧\n銘謝惠顧\n炸彈：和主持人一起跳舞\n任務：跟所長合照\n任務：大聲說新年祝福\n炸彈：表演一段才藝';
+const DEFAULT_DB='https://hqcpa-2941c-default-rtdb.asia-southeast1.firebasedatabase.app';
+const isMiss=t=>String(t).startsWith(MK);
+const lab=t=>String(t??'').replace(/^§/,'');
+const SAMPLE="+3000\n+2000\n+2000\n+1500\n+1500\n+1200\n+1200\n+1000\n+1000\n+1000\n+800\n+800\n+600\n+600";
+const toNum=t=>{const m=String(t).replace(/,/g,'').match(/\d+(\.\d+)?/);return m?parseFloat(m[0]):0};
+
+// ---------- 共用：音效、彩紙、提示 ----------
+let ac=null;
+function tone(freqs,step=.09,type='triangle',vol=.2){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    freqs.forEach((f,k)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+.05+k*step;o.type=type;o.frequency.value=f;
+      v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(vol,t+.02);v.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+.45)});
+  }catch(e){}
+}
+function sound(kind){
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    const len=ac.sampleRate*.18,buf=ac.createBuffer(1,len,ac.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,3);
+    const s=ac.createBufferSource(),g=ac.createGain();s.buffer=buf;g.gain.value=.8;s.connect(g).connect(ac.destination);s.start();
+  }catch(e){}
+  if(kind==='win')tone([523,659,784,1047,1319]);
+  if(kind==='miss')tone([392,330,262],.16,'sawtooth',.08);
+}
+function burstAt(x,y,c,n=24){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(let k=0;k<n;k++){const b=document.createElement('i');b.className='bit';const a=Math.random()*Math.PI*2,d=60+Math.random()*140;
+    b.style.cssText=`left:${x}px;top:${y}px;background:${k%3?c:'#ffcf4a'};--x:${Math.cos(a)*d}px;--y:${Math.sin(a)*d}px`;
+    document.body.appendChild(b);setTimeout(()=>b.remove(),1050)}
+}
+function burstEl(el,c){if(!el)return;const r=el.getBoundingClientRect();if(r.width)burstAt(r.left+r.width/2,r.top+r.height*.35,c)}
+let toastT=0;function toast(h,ms=2600){$('toast').innerHTML=h;clearTimeout(toastT);toastT=setTimeout(()=>$('toast').innerHTML='',ms)}
+
+// ---------- Firebase 設定 ----------
+function parseCfg(txt){
+  txt=String(txt||'').trim();if(!txt)return null;
+  const pick=k=>(txt.match(new RegExp(k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'))||[])[1];
+  let url=pick('databaseURL')||(txt.match(/https:\/\/[a-z0-9.-]+(firebaseio\.com|firebasedatabase\.app)\/?/i)||[])[0];
+  if(!url)return null;url=url.replace(/\/$/,'');
+  const c={databaseURL:url};['apiKey','projectId','appId'].forEach(k=>{const v=pick(k);if(v)c[k]=v});
+  return c;
+}
+const enc=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const dec=s=>{try{s=s.replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}};
+
+let db=null,offset=0;
+function connect(cfg){
+  const app=initializeApp(cfg,'b'+Math.random().toString(36).slice(2));
+  db=getDatabase(app);
+  onValue(ref(db,'.info/serverTimeOffset'),s=>{offset=+s.val()||0});
+}
+const now=()=>Date.now()+offset;
+
+// ---------- 遊戲規則：分批 ----------
+function parseConf(v){
+  if(!v||!Array.isArray(v.prizes))return null;
+  const prizes=v.prizes.map(x=>String(x).slice(0,17));
+  const N=prizes.length,B=Math.max(0,Math.min(N,+v.batch||0))||N;
+  return {status:v.status,round:+v.round||0,prizes,N,B,startAt:+v.startAt||0,
+    base:Array.isArray(v.base)?v.base.map(String):prizes.filter(p=>!isMiss(p)),extras:Array.isArray(v.extras)?v.extras.map(x=>String(x).slice(0,16)):[],batch:+v.batch||0,bigLast:!!v.bigLast,
+    realTotal:prizes.filter(p=>!isMiss(p)).length};
+}
+// 目前這一批：還有氣球沒被戳的最小批次
+function curWave(conf,claims){
+  const W=Math.ceil(conf.N/conf.B);
+  for(let w=0;w<W;w++){for(let i=w*conf.B;i<Math.min(conf.N,(w+1)*conf.B);i++)if(!claims[i])return w}
+  return W;
+}
+function hiddenSet(conf,claims){
+  const w=curWave(conf,claims),h=new Set();
+  for(let i=0;i<conf.N;i++)if(claims[i]||Math.floor(i/conf.B)!==w)h.add(i);
+  return h;
+}
+const realLeft=(conf,claims)=>conf.prizes.filter((p,i)=>!isMiss(p)&&!claims[i]).length;
+
+// ---------- 氣球舞台（所有裝置位置同步） ----------
+function makeStage(stageEl,conf,seed,onTap,cdEl){
+  const N=conf.N,B=conf.B;
+  stageEl.querySelectorAll('.bal').forEach(b=>b.remove());
+  let h=0;for(const ch of String(seed))h=(h*31+ch.charCodeAt(0))>>>0;
+  const rnd=()=>{h=(h*1664525+1013904223)>>>0;return h/4294967296};
+  const items=[];
+  for(let w=0;w*B<N;w++){
+    const idx=[];for(let i=w*B;i<Math.min(N,(w+1)*B);i++)idx.push(i);
+    const lanes=idx.map((_,k)=>k);for(let k=lanes.length-1;k>0;k--){const j=Math.floor(rnd()*(k+1));[lanes[k],lanes[j]]=[lanes[j],lanes[k]]}
+    idx.forEach((i,k)=>{const n=idx.length;items.push({i,x:n>1?5+lanes[k]*(82/(n-1))+rnd()*4:46,dur:7+rnd()*5,phase:rnd(),sw:rnd()*6})});
+  }
+  const per=Math.min(N,B);
+  const bw=Math.max(56,Math.min(120,stageEl.clientWidth/Math.max(5,per*0.75)));
+  stageEl.style.setProperty('--bw',bw+'px');
+  stageEl.insertAdjacentHTML('beforeend',items.map(b=>{const c=COLORS[b.i%COLORS.length];
+    return `<button class="bal" type="button" data-i="${b.i}" aria-label="${b.i+1} 號氣球"><svg viewBox="0 0 100 140" aria-hidden="true"><defs><radialGradient id="g${stageEl.id}${b.i}" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".35" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity=".88"/></radialGradient></defs><path d="M50 100 Q46 118 54 140" stroke="rgba(255,255,255,.65)" stroke-width="1.5" fill="none"/><ellipse cx="50" cy="50" rx="38" ry="46" fill="url(#g${stageEl.id}${b.i})"/><path d="M45 95 L55 95 L50 102 Z" fill="${c}"/><ellipse cx="35" cy="30" rx="8" ry="13" fill="#fff" opacity=".35" transform="rotate(-20 35 30)"/><text x="50" y="62" text-anchor="middle" font-size="34" font-weight="900" fill="#fff" stroke="rgba(0,0,0,.25)" stroke-width="1.5" font-family="Noto Sans TC,sans-serif">${b.i+1}</text></svg></button>`}).join(''));
+  const els=items.map(b=>stageEl.querySelector(`.bal[data-i="${b.i}"]`));
+  const st={startAt:0,running:false,pos:[],lastCd:''};
+  stageEl.onclick=e=>{const el=e.target.closest('.bal');if(el&&st.running&&now()>=st.startAt)onTap(+el.dataset.i,el)};
+  function tick(){
+    if(!els[0]||!els[0].isConnected)return;
+    const W=stageEl.clientWidth,H=stageEl.clientHeight,bh=bw*1.4,n=now(),t=(n-st.startAt)/1000;
+    const pre=st.running&&n<st.startAt;
+    stageEl.classList.toggle('pre',pre||!st.running);
+    const cd=pre?String(Math.ceil((st.startAt-n)/1000)):'';
+    if(cd!==st.lastCd){st.lastCd=cd;cdEl.innerHTML=cd?`<span>${cd}</span>`:'';if(cd)tone([cd==='1'?660:440],.1,'square',.08);else if(st.running)tone([880,1175],.08,'square',.1)}
+    items.forEach((b,k)=>{const el=els[k];
+      const p=((Math.max(t,0)/b.dur+b.phase)%1+1)%1;
+      const y=H-p*(H+bh*1.2);
+      const x=b.x/100*W+Math.sin(t*1.3+b.sw)*12;
+      st.pos[b.i]={x:x+bw/2,y:y+bh*.35};
+      el.style.transform=`translate(${x}px,${y}px) rotate(${Math.sin(t*1.6+b.sw)*5}deg)`;
+    });
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  st.setHidden=hs=>els.forEach(el=>el.classList.toggle('gone',hs.has(+el.dataset.i)));
+  return st;
+}
+function waveLabel(el,conf,claims){
+  const W=Math.ceil(conf.N/conf.B),w=curWave(conf,claims);
+  el.hidden=!(conf.status==='playing'&&W>1&&w<W);
+  el.textContent=`第 ${w+1}／${W} 批`;
+}
+
+// ===================================================================
+// 主持人
+// ===================================================================
+function hostMain(){
+  const saved=store.get('bp_cfg');
+  $('cfg').value=saved?JSON.parse(saved).databaseURL:DEFAULT_DB;
+  $('prizes').value=store.get('bp_prizes')||SAMPLE;
+  $('miss').value=store.get('bp_extras')??EXTRA_SAMPLE;
+  if(store.get('bp_batch')!==null)$('batch').value=store.get('bp_batch');
+  if(store.get('bp_big')!==null)$('bigLast').checked=store.get('bp_big')==='1';
+  const lines=()=>$('prizes').value.split('\n').map(s=>s.trim().slice(0,16)).filter(Boolean);
+  const extras=()=>$('miss').value.split('\n').map(s=>s.trim().replace(/^§/,'').slice(0,16)).filter(Boolean);
+  const cnt=()=>{const n=lines().length,m=extras().length,b=parseInt($('batch').value)||0,tot=n+m;
+    $('pcount').textContent=`${n} 個獎項＋${m} 顆再一次機會＝共 ${tot} 顆氣球${b>0&&b<tot?`，分 ${Math.ceil(tot/b)} 批放出`:''}。參加人數不超過 ${n} 人就能人人有獎。`};
+  ['prizes','miss','batch'].forEach(id=>$(id).addEventListener('input',cnt));cnt();
+  const last=store.get('bp_game');
+  if(saved&&last){try{connect(JSON.parse(saved));runHost(JSON.parse(saved),last);return}catch(e){}}
+  show('setup');
+  $('create').addEventListener('click',async()=>{
+    $('setupErr').textContent='';
+    const cfg=parseCfg($('cfg').value);
+    if(!cfg){$('setupErr').textContent='找不到資料庫網址，請確認有貼上 https:// 開頭、firebasedatabase.app 結尾的網址';return}
+    const prizes=lines().map(p=>p.replace(/^§/,''));
+    const ex=extras();const miss=ex.length;
+    const batch=Math.max(0,Math.min(60,parseInt($('batch').value)||0));
+    const bigLast=$('bigLast').checked;
+    if(prizes.length<1||prizes.length+miss>60){$('setupErr').textContent='獎項請填 1～40 行，氣球總數最多 60 顆';return}
+    $('create').disabled=true;
+    try{
+      if(!db)connect(cfg);
+      const gid=Math.random().toString(36).slice(2,8);
+      const all=prizes.concat(ex.map(x=>MK+x));
+      await Promise.race([set(ref(db,`games/${gid}/config`),{status:'lobby',round:0,base:prizes,extras:ex,batch,bigLast,prizes:all,startAt:0,created:serverTimestamp()}),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
+      store.set('bp_cfg',JSON.stringify(cfg));store.set('bp_prizes',prizes.join('\n'));store.set('bp_game',gid);
+      store.set('bp_extras',ex.join('\n'));store.set('bp_batch',String(batch));store.set('bp_big',bigLast?'1':'0');
+      runHost(cfg,gid);
+    }catch(e){$('setupErr').textContent='連不上 Firebase：請確認網址正確，以及資料庫規則已發布';db=null}
+    $('create').disabled=false;
+  });
+}
+
+function buildOrder(conf){
+  let all=shuffle(conf.base.concat(conf.extras.map(x=>MK+x)));
+  const N=all.length,B=Math.max(0,Math.min(N,conf.batch))||N;
+  if(conf.bigLast&&B<N){
+    let bi=-1,bv=-1;all.forEach((p,i)=>{if(!isMiss(p)&&toNum(p)>bv){bv=toNum(p);bi=i}});
+    const lastStart=Math.floor((N-1)/B)*B;
+    if(bi>=0&&bi<lastStart){const j=lastStart+Math.floor(Math.random()*(N-lastStart));[all[bi],all[j]]=[all[j],all[bi]]}
+  }
+  return all;
+}
+
+function runHost(cfg,gid){
+  show('host');
+  const base=`games/${gid}`;
+  const joinUrl=location.origin+location.pathname+`?g=${gid}&c=${enc(cfg)}`;
+  $('qr').innerHTML='';
+  $('copyJoin').onclick=async()=>{try{await navigator.clipboard.writeText(joinUrl);toast('已複製！貼到 LINE 群組給同事就能加入')}catch(e){prompt('請複製這個連結',joinUrl)}};
+  try{new QRCode($('qr'),{text:joinUrl,width:440,height:440,correctLevel:QRCode.CorrectLevel.M})}catch(e){$('qr').textContent=joinUrl}
+  let conf=null,players={},claims={},stage=null,curRound=-1,unsubC=null,seen=new Set(),queue=[],showing=false,lastWave=-1;
+
+  const winners=()=>Object.entries(claims).filter(([i])=>!isMiss(conf.prizes[i]));
+  const render=()=>{
+    if(!conf)return;
+    const playing=conf.status==='playing';
+    const left=realLeft(conf,claims);
+    const wonSet=new Set(winners().map(([,c])=>c.pid));
+    const np=Object.keys(players).length;
+    $('hJoined').textContent=np;
+    $('hLeft').textContent=playing?left:conf.realTotal;
+    $('startBtn').hidden=playing;$('endBtn').hidden=!playing;
+    $('startBtn').textContent=conf.round?'再玩一局':'開始搶氣球！';
+    if(!playing){
+      const ps=Object.values(players);
+      $('hWait').innerHTML=`<div><div style="margin-bottom:16px">掃右邊 QR Code 加入，等大家到齊就開始！</div>
+        <div class="people" style="justify-content:center">${ps.map(p=>`<div class="person">${av(p)}<span>${esc(p.name)}</span></div>`).join('')}</div>
+        <div class="hint" style="margin-top:14px;font-size:18px">${ps.length} 人加入／${conf.realTotal} 個獎項＋${conf.extras.length} 顆再一次機會${ps.length>conf.realTotal?'（人比獎項多，記得多加獎項）':''}</div></div>`;
+    }else{
+      const done=left===0||(np>0&&[...Object.keys(players)].every(p=>wonSet.has(p)));
+      $('hWait').innerHTML=done?'全部搶完！按「結束・頒獎」看名單':'';
+    }
+    const list=winners().sort((a,b)=>a[1].t-b[1].t);
+    $('hFeed').innerHTML=list.length?list.map(([i,c])=>`<div class="wrow">${av(players[c.pid])}<span>${esc(players[c.pid]?.name||'同事')}</span><b>${esc(conf.prizes[i])}</b></div>`).join('')
+      :`<div class="hint">得獎紀錄會出現在這裡</div>`;
+    if(stage)stage.setHidden(hiddenSet(conf,claims));
+    waveLabel($('hWave'),conf,claims);
+    const w=curWave(conf,claims);
+    if(playing&&w!==lastWave){if(lastWave>=0&&w<Math.ceil(conf.N/conf.B))toast(`下一批氣球來了！（第 ${w+1} 批）`);lastWave=w}
+  };
+
+  function nextCele(){
+    if(showing||!queue.length)return;showing=true;
+    const {i,pid}=queue.shift();const p=players[pid];const prize=conf?.prizes?.[i];const miss=isMiss(prize);
+    $('celeBox').className='cbox'+(miss?' miss':'');
+    $('celeBox').innerHTML=miss?`${av(p)}<div class="cname">${esc(p?.name||'同事')} 戳到</div><div class="cprize">${esc(lab(prize))}</div><div class="cname" style="font-size:clamp(20px,3vh,32px)">還有機會，再戳一顆！</div>`
+      :`${av(p)}<div class="cname">${esc(p?.name||'同事')}</div><div class="cprize">${esc(prize)}</div>`;
+    $('cele').hidden=false;sound(miss?'miss':'win');
+    if(!miss){burstAt(innerWidth*.3,innerHeight*.4,'#ffcf4a',36);burstAt(innerWidth*.7,innerHeight*.4,'#ff5a5f',36)}
+    setTimeout(()=>{$('cele').hidden=true;showing=false;nextCele()},miss?2600:2800);
+  }
+
+  onValue(ref(db,`${base}/players`),s=>{const v=s.val()||{};players={};
+    Object.entries(v).forEach(([k,p])=>{if(p&&typeof p.name==='string')players[k]={name:p.name.slice(0,10),photo:okPhoto(p.photo)?p.photo:''}});render()});
+
+  onValue(ref(db,`${base}/config`),s=>{
+    const c=parseConf(s.val());if(!c){store.set('bp_game','');location.reload();return}
+    conf=c;
+    if(conf.round!==curRound){
+      curRound=conf.round;claims={};seen=new Set();lastWave=-1;
+      stage=makeStage($('hStage'),conf,gid+':'+curRound,()=>{},$('hCd'));
+      if(unsubC)unsubC();
+      unsubC=onValue(ref(db,`${base}/claims/${curRound}`),cs=>{
+        const v=cs.val()||{};claims={};
+        Object.entries(v).forEach(([i,c])=>{if(c&&typeof c.pid==='string'&&conf.prizes[i]!==undefined)claims[i]={pid:c.pid,t:+c.t||0}});
+        Object.entries(claims).sort((a,b)=>a[1].t-b[1].t).forEach(([i,c])=>{if(!seen.has(i)){seen.add(i);
+          const el=$('hStage').querySelector(`.bal[data-i="${i}"]`);burstEl(el,COLORS[i%COLORS.length]);queue.push({i:+i,pid:c.pid})}});
+        render();nextCele();
+      });
+    }
+    if(stage){stage.startAt=conf.startAt;stage.running=conf.status==='playing'}
+    render();
+  });
+
+  // 看得到大家在搶：手機點氣球時，大螢幕飛出頭像
+  onChildAdded(query(ref(db,`${base}/taps`),orderByChild('t'),startAt(now())),s=>{
+    const v=s.val();if(!v||!stage||!stage.running)return;const pos=stage.pos[v.i];if(!pos)return;
+    const p=players[v.pid];const g=document.createElement('div');g.className='ghost';
+    g.style.setProperty('--gx',(pos.x-30)+'px');g.style.setProperty('--gy',(pos.y-30)+'px');
+    g.innerHTML=`${av(p)}<span>${esc(p?.name||'')}</span>`;$('hStage').appendChild(g);setTimeout(()=>g.remove(),1450);
+  });
+
+  const start=async()=>{
+    $('startBtn').disabled=true;
+    try{await update(ref(db,`${base}/config`),{status:'playing',round:conf.round+1,prizes:buildOrder(conf),startAt:now()+4000})}
+    catch(e){toast('開始失敗，請檢查網路')}
+    $('startBtn').disabled=false;
+  };
+  $('startBtn').onclick=start;
+  $('againBtn').onclick=()=>{show('host');start()};
+  $('endBtn').onclick=async()=>{await update(ref(db,`${base}/config`),{status:'done'});showAwards()};
+  $('backBtn').onclick=()=>show('host');
+  $('setBtn').onclick=()=>{store.set('bp_game','');location.reload()};
+  function showAwards(){
+    const list=winners().sort((a,b)=>a[1].t-b[1].t);
+    $('awardList').innerHTML=list.map(([i,c],k)=>`<div class="award" style="animation-delay:${k*.12}s">${av(players[c.pid])}<div style="font-weight:700;margin-top:6px">${esc(players[c.pid]?.name||'同事')}</div><b>${esc(conf.prizes[i])}</b></div>`).join('')
+      ||'<p class="hint">這一局還沒有人得獎</p>';
+    show('awards');sound('win');
+  }
+}
+
+// ===================================================================
+// 手機玩家
+// ===================================================================
+function playerMain(gid,cfg){
+  connect(cfg);
+  const base=`games/${gid}`;
+  let pid=store.get('bp_pid_'+gid);if(!pid){pid='p'+Math.random().toString(36).slice(2,11);store.set('bp_pid_'+gid,pid)}
+  let me=null,conf=null,claims={},players={},stage=null,curRound=-1,unsubC=null,busy=false,photo='',firstC=true,lastWave=-1;
+
+  const openJoin=()=>{$('nick').value=me?.name||'';photo=me?.photo||'';$('prev').innerHTML=photo?`<img src="${photo}" alt="">`:'?';show('join')};
+  $('photoBtn').onclick=()=>$('photo').click();
+  $('photo').onchange=async()=>{
+    const f=$('photo').files[0];if(!f)return;
+    try{const url=URL.createObjectURL(f);const img=new Image();await new Promise((r,j)=>{img.onload=r;img.onerror=j;img.src=url});
+      const S=200,c=document.createElement('canvas');c.width=c.height=S;const m=Math.min(img.naturalWidth,img.naturalHeight);
+      c.getContext('2d').drawImage(img,(img.naturalWidth-m)/2,(img.naturalHeight-m)/2,m,m,0,0,S,S);URL.revokeObjectURL(url);
+      photo=c.toDataURL('image/jpeg',.8);$('prev').innerHTML=`<img src="${photo}" alt="">`;$('joinErr').textContent='';
+    }catch(e){$('joinErr').textContent='這張照片讀不到，換一張試試'}
+  };
+  $('joinBtn').onclick=async()=>{
+    const name=$('nick').value.trim().slice(0,10);if(!name){$('joinErr').textContent='請先輸入名字';return}
+    $('joinBtn').disabled=true;
+    try{await set(ref(db,`${base}/players/${pid}`),{name,photo:photo||'',t:serverTimestamp()});me={name,photo};show('player');renderP()}
+    catch(e){$('joinErr').textContent='加入失敗，請確認網路後再試一次'}
+    $('joinBtn').disabled=false;
+  };
+  $('editMe').onclick=openJoin;
+
+  const myWin=()=>conf&&Object.entries(claims).find(([i,c])=>c.pid===pid&&!isMiss(conf.prizes[i]));
+  function renderP(){
+    if(me)$('meBox').innerHTML=`${av(me)}<span>${esc(me.name)}</span>`;
+    if(!conf){$('pWait').innerHTML='連線中…';return}
+    const mine=myWin();
+    $('pStage').classList.toggle('locked',!!mine);
+    if(stage)stage.setHidden(hiddenSet(conf,claims));
+    waveLabel($('pWave'),conf,claims);
+    let w='';
+    if(conf.status==='lobby'||!conf.round)w='等主持人開始…<br><span class="hint" style="font-size:18px">準備好手指！</span>';
+    else if(mine)w=`<div class="mywin">${av(me)}<div class="cprize">${esc(conf.prizes[mine[0]])}</div><div>恭喜你！看大螢幕吧</div></div>`;
+    else if(conf.status==='done')w='這一局結束囉！';
+    else if(realLeft(conf,claims)===0)w='獎項被搶光了！';
+    $('pWait').innerHTML=w;
+    $('pHint').textContent=mine?'你已經中獎了，把機會留給別人！':'看準氣球，點下去就搶！戳到沒獎的氣球可以再戳一次。';
+    const wv=curWave(conf,claims);
+    if(conf.status==='playing'&&wv!==lastWave){if(lastWave>=0&&!mine&&wv<Math.ceil(conf.N/conf.B))toast('下一批氣球來了！快搶！');lastWave=wv}
+  }
+
+  async function tap(i,el){
+    if(busy||!conf||conf.status!=='playing'||!me)return;
+    if(myWin()){toast('你已經中獎囉！');return}
+    if(claims[i]){toast('這顆被搶走了，換一顆！');return}
+    busy=true;sound('pop');burstEl(el,COLORS[i%COLORS.length]);el.classList.add('gone');
+    const R=conf.round;
+    push(ref(db,`${base}/taps`),{pid,i,t:serverTimestamp()}).catch(()=>{});
+    try{
+      const res=await runTransaction(ref(db,`${base}/claims/${R}/${i}`),cur=>cur?undefined:{pid,t:Date.now()});
+      if(res.committed&&res.snapshot.val()?.pid===pid){
+        claims[i]={pid,t:Date.now()};
+        if(isMiss(conf.prizes[i])){sound('miss');toast(`${esc(lab(conf.prizes[i]))}！<br>還有機會，再戳一顆～`,3500)}
+        else{sound('win');burstAt(innerWidth/2,innerHeight/2,'#ffcf4a',40)}
+        renderP();
+      }else{const w=players[res.snapshot.val()?.pid];toast(`哎呀！被 ${esc(w?.name||'別人')} 搶先了，快換一顆！`);if(!claims[i])el.classList.remove('gone')}
+    }catch(e){el.classList.remove('gone');toast('網路卡了一下，再戳一次！')}
+    busy=false;
+  }
+
+  onValue(ref(db,`${base}/players`),s=>{const v=s.val()||{};players={};
+    Object.entries(v).forEach(([k,p])=>{if(p&&typeof p.name==='string')players[k]={name:p.name.slice(0,10),photo:okPhoto(p.photo)?p.photo:''}});
+    if(players[pid]&&!me){me=players[pid];show('player')}
+    renderP()});
+
+  const timer=setTimeout(()=>{if(!conf){$('joinErr').textContent='連不上遊戲，請確認網路，或重新掃描 QR Code'}},10000);
+  onValue(ref(db,`${base}/config`),s=>{
+    clearTimeout(timer);const c=parseConf(s.val());
+    if(!c){$('joinErr').textContent='找不到這場遊戲，請重新掃描大螢幕上的 QR Code';return}
+    conf=c;
+    if(conf.round!==curRound){
+      curRound=conf.round;claims={};firstC=true;lastWave=-1;
+      requestAnimationFrame(()=>{stage=makeStage($('pStage'),conf,gid+':'+curRound,tap,$('pCd'));stage.startAt=conf.startAt;stage.running=conf.status==='playing';renderP()});
+      if(unsubC)unsubC();
+      unsubC=onValue(ref(db,`${base}/claims/${curRound}`),cs=>{
+        const v=cs.val()||{},old=claims;claims={};
+        Object.entries(v).forEach(([i,c])=>{if(c&&typeof c.pid==='string')claims[i]={pid:c.pid,t:+c.t||0}});
+        if(!firstC)Object.entries(claims).forEach(([i,c])=>{if(!old[i]&&c.pid!==pid){
+          const el=$('pStage').querySelector(`.bal[data-i="${i}"]`);burstEl(el,COLORS[i%COLORS.length]);
+          const nm=esc(players[c.pid]?.name||'有人');
+          toast(isMiss(conf.prizes[i])?`${nm} 戳到「${esc(lab(conf.prizes[i]))}」`:`${nm} 搶到 ${esc(conf.prizes[i])}！`)}});
+        firstC=false;renderP();
+      });
+    }
+    if(stage){stage.startAt=conf.startAt;stage.running=conf.status==='playing'}
+    renderP();
+  });
+  get(ref(db,`${base}/players/${pid}`)).then(s=>{const v=s.val();if(v&&v.name){me={name:String(v.name).slice(0,10),photo:okPhoto(v.photo)?v.photo:''};show('player');renderP()}else openJoin()}).catch(()=>openJoin());
+}
+
+// ---------- 啟動 ----------
+const qs=new URLSearchParams(location.search);
+const g=qs.get('g'),c=qs.get('c');
+if(g&&c){const cfg=dec(c);if(cfg&&cfg.databaseURL&&/^[a-z0-9]{4,12}$/.test(g))playerMain(g,cfg);else{show('join');$('joinErr').textContent='連結不完整，請重新掃描 QR Code'}}
+else hostMain();
+</script>
+</body>
+</html>
